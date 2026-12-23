@@ -21,6 +21,8 @@ const AppDataSource = new DataSource({
   ],
   subscribers: [CategorySubscriber, ProductSubscriber],
   migrationsRun: false,
+  // ✅ هر مهاجرت جدا commit می‌شود تا مقدار enum در مهاجرت بعدی قابل استفاده باشد
+  migrationsTransactionMode: 'each',
   logging: false,
   synchronize: false,
 });

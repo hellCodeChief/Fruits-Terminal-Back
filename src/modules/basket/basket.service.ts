@@ -1,9 +1,10 @@
 
-import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { BadRequestException, HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, QueryRunner, Repository } from 'typeorm';
 import { BasketEntity } from './basket.entity';
 import { BasketInsertDTO } from './dtos/createBasket.dto';
+import { RequestBasketItemDTO } from './dtos/requestBasket.dto';
 import { BasketStatusEnum } from './basket.enum';
 import { BasketItemsEntity } from 'src/modules/basket/basketItems/basketItems.entity';
 import { ProductVariantEntity } from 'src/modules/productVariant/productVariant.entity';
@@ -311,6 +312,95 @@ export class BasketService {
         } finally {
             await queryRunner.release();
         }
+    }
+
+    // ✅ درخواست میوه جدا از سبد باز فروشگاه است
+    async createRequested(userId: string, items: RequestBasketItemDTO[]) {
+        const lines = items.map((item) => {
+            const product = item.product.trim();
+            if (!product) throw new BadRequestException('نام محصول لازم است');
+            const quantity = item.quantity;
+            const storedPrice =
+                item.unitPrice !== undefined && item.unitPrice !== null && item.unitPrice > 0
+                    ? item.unitPrice
+                    : null;
+            return {
+                product,
+                quantity,
+                unitPrice: storedPrice,
+                rowTotal: storedPrice ? quantity * storedPrice : 0,
+                productVariantId: null,
+                snapshot: {},
+            };
+        });
+        if (!lines.length) throw new BadRequestException('سبد خالی است');
+
+        const total = lines.reduce((sum, line) => sum + line.rowTotal, 0);
+        const queryRunner = this.dataSource.createQueryRunner();
+        await queryRunner.connect();
+        await queryRunner.startTransaction();
+
+        try {
+            const basket = queryRunner.manager.create(BasketEntity, {
+                userId,
+                status: BasketStatusEnum.REQUESTED,
+                subtotalAmount: total,
+                totalDiscount: 0,
+                totalTax: 0,
+                finalAmount: total,
+            });
+            const saved = await queryRunner.manager.save(BasketEntity, basket);
+            await queryRunner.manager
+                .createQueryBuilder()
+                .insert()
+                .into(BasketItemsEntity)
+                .values(lines.map((line) => ({ basketId: saved.id, ...line })))
+                .execute();
+            await queryRunner.commitTransaction();
+
+            return {
+                id: saved.id,
+                status: BasketStatusEnum.REQUESTED,
+                finalAmount: total,
+                items: lines.map((line) => ({
+                    product: line.product,
+                    quantity: line.quantity,
+                    unitPrice: line.unitPrice,
+                })),
+            };
+        } catch (error) {
+            await queryRunner.rollbackTransaction();
+            throw error;
+        } finally {
+            await queryRunner.release();
+        }
+    }
+
+    // ✅ فقط درخواست‌ها؛ سبد باز فروشگاه در این فهرست نیست
+    async findRequested() {
+        const rows = await this.basketRepository.find({
+            where: { status: BasketStatusEnum.REQUESTED },
+            relations: ['user', 'items'],
+            order: { createdAt: 'DESC' },
+        });
+
+        return rows.map((row) => ({
+            id: row.id,
+            user: {
+                id: row.user?.id || row.userId,
+                firstName: row.user?.firstName || null,
+                lastName: row.user?.lastName || null,
+                phone: row.user?.phone || null,
+            },
+            status: row.status,
+            createdAt: row.createdAt,
+            items: (row.items || []).map((line) => ({
+                product: line.product || line.snapshot?.name || '',
+                quantity: Number(line.quantity) || 0,
+                unitPrice: line.unitPrice === null || line.unitPrice === undefined ? null : Number(line.unitPrice),
+                rowTotal: line.unitPrice ? Number(line.rowTotal) : null,
+            })),
+        }));
     }
 
     // PRIVATE METHODS

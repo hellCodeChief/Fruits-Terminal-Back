@@ -1,4 +1,5 @@
 export enum BasketStatusEnum {
     OPEN = 'open',
-    CLOSED = 'closed'
+    CLOSED = 'closed',
+    REQUESTED = 'requested',
 }
