@@ -77,6 +77,7 @@ export const staticPermissions: any = [
     { name: 'permission:read', description: 'مشاهده لیست مجوز ها' },
 
     //basket
-    { name: 'basket:read', description: 'مشاهده لیست سبدهای خرید' },
+    { name: 'basket:read', description: 'مشاهده لیست سفارش‌ها' },
     { name: 'basket:read-one', description: 'مشاهده یک سبد خرید' },
+    { name: 'basket:change-status', description: 'تغییر وضعیت سفارش' },
 ];

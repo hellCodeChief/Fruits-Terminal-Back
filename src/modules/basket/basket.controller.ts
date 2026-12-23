@@ -5,6 +5,7 @@ import { PermissionsGuard } from 'src/common/guards/Permissions.guard';
 import { Permissions } from 'src/common/decorators/Permissions.decorator';
 import { BasketService } from './basket.service';
 import { BasketInsertDTO } from './dtos/createBasket.dto';
+import { RequestBasketDTO } from './dtos/requestBasket.dto';
 import { CurrentUser } from 'src/common/decorators/CurrentUser.decorator';
 import { UserEntity } from 'src/modules/user/user.entity';
 import { BasketListFilterDTO } from './dtos/basketListFilter.dto';
@@ -19,6 +20,20 @@ export class BasketController {
   @Permissions('basket:read')
   async findAll(@Query() filters: BasketListFilterDTO) {
     return await this.basketService.findAll(filters);
+  };
+
+  // ✅ قبل از /:id تا requests به‌عنوان شناسه خوانده نشود
+  @Get('requests')
+  @UseGuards(AuthGuard, PermissionsGuard)
+  @Permissions('basket:read')
+  async findRequested() {
+    return await this.basketService.findRequested();
+  };
+
+  @Post('request')
+  @UseGuards(AuthGuard)
+  async createRequested(@Body() payload: RequestBasketDTO, @CurrentUser() user: UserEntity) {
+    return await this.basketService.createRequested(user.id, payload.items);
   };
 
   @Get('/:id')

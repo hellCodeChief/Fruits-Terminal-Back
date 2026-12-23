@@ -11,11 +11,18 @@ export class BasketItemsEntity {
     @Column({ type: 'uuid' })
     basketId: string;
 
-    @Column({ type: 'int' })
-    productVariantId: number;
+    // ✅ درخواست میوه تنوع فروشگاهی ندارد
+    @Column({ type: 'varchar', length: 255, nullable: true })
+    product: string | null;
+
+    @Column({ type: 'int', nullable: true })
+    productVariantId: number | null;
 
     @Column({ type: 'int' })
     quantity: number;
+
+    @Column({ type: 'bigint', nullable: true })
+    unitPrice: number | null;
 
     @Column({ type: 'bigint', default: 0 })
     rowTotal: number;
@@ -24,9 +31,9 @@ export class BasketItemsEntity {
     snapshot: Record<string, any>; // previouse variant object
 
     // RELATIONS
-    @ManyToOne(() => ProductVariantEntity, { eager: false })
+    @ManyToOne(() => ProductVariantEntity, { eager: false, nullable: true })
     @JoinColumn({ name: 'productVariantId' })
-    productVariant: ProductVariantEntity;
+    productVariant: ProductVariantEntity | null;
 
     @ManyToOne(() => BasketEntity, basket => basket.items, { onDelete: 'CASCADE' })
     @JoinColumn({ name: 'basketId' })
